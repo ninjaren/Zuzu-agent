@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZuZu：住在你電腦裡的 AI 助理</title>
+<meta name="description" content="ZuZu 是在自己電腦上執行的繁體中文 AI 助理。內建 29 種工具，會查天氣、看股價、讀檔案、分析圖片，也記得你們聊過的事。">
+<meta property="og:title" content="ZuZu：住在你電腦裡的 AI 助理">
+<meta property="og:description" content="在自己電腦上執行的繁體中文 AI 助理，內建 29 種工具，開放原始碼。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1A3A5C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231A3A5C' d='M9 3h14a7 7 0 0 1 7 7v17a2 2 0 0 1-2 2H9a7 7 0 0 1-7-7V10a7 7 0 0 1 7-7z'/%3E%3Cpath fill='none' stroke='%23DDEEFF' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round' d='M10.500 10.500h11l-11 11h11'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+/* 配色取自 ZuZu 介面本身：使用者泡泡的深藍、泡泡文字的淺藍、思考模式的綠、驗證模式的琥珀 */
+:root {
+  --navy: #1A3A5C;
+  --navy-line: #2A5888;
+  --sky: #DDEEFF;
+  --ink: #14273A;
+  --ink-soft: #48607A;
+  --page: #EEF4FA;
+  --line: #C6D6E6;
+  --green: #2C7A4F;
+  --app: #111;
+  --app-text: #DDD;
+  --round: "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --body: system-ui, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1.0625rem/1.8 var(--body);
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--green); text-underline-offset: .2em; }
+code { font-family: Consolas, "SF Mono", Menlo, monospace; font-size: .92em; }
+:focus-visible { outline: 3px solid #E0A93A; outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 3rem); margin-inline: auto; }
+
+/* 首屏 */
+.hero { background: var(--navy); color: var(--sky); padding-bottom: 9rem; }
+.bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding-block: 1.4rem; }
+.bar strong { font: 400 1.7rem/1 var(--round); }
+.bar nav { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; }
+.bar a { color: inherit; text-decoration: none; }
+.bar a:hover { text-decoration: underline; }
+.hero h1 {
+  font: 400 clamp(2.5rem, 7.4vw, 5.4rem)/1.18 var(--round);
+  margin-top: clamp(2.5rem, 7vw, 5rem);
+  color: #fff;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.hero .lead { max-width: 34em; margin-top: 1.5rem; font-size: 1.2rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 2.2rem; }
+.btn {
+  display: inline-block; padding: .7rem 1.5rem; border-radius: 999px;
+  border: 2px solid var(--sky); color: var(--sky); text-decoration: none;
+}
+.btn.main { background: var(--sky); color: var(--navy); font-weight: 700; }
+.btn:hover { background: #fff; border-color: #fff; color: var(--navy); }
+.hero-shot { margin-top: -6rem; }
+
+.shot { border-radius: 12px; overflow: hidden; background: var(--app); border: 1px solid #0A1826; }
+.shot img { width: 100%; }
+figcaption { margin-top: .8rem; color: var(--ink-soft); font-size: .95rem; }
+
+/* 每一段都由訪客的一句提問開場，形狀與位置和 ZuZu 裡的使用者泡泡相同 */
+section { padding-top: clamp(5rem, 11vw, 8.5rem); }
+.ask {
+  width: fit-content; max-width: min(86%, 21em);
+  margin: 0 0 2.6rem auto;
+  padding: .75em 1.15em .8em;
+  background: var(--navy); color: var(--sky);
+  border: 1px solid var(--navy-line);
+  border-radius: 1.1em 1.1em .3em 1.1em;
+  font: 400 clamp(1.45rem, 3.4vw, 2.2rem)/1.4 var(--round);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.answer { max-width: 40em; font-size: 1.15rem; }
+.answer + * { margin-top: 2.6rem; }
+.answer p + p { margin-top: 1em; }
+h3 { font: 400 1.4rem/1.5 var(--round); }
+
+/* 本機與連外 */
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4rem; }
+.split li { padding: .7rem 0; border-top: 1px solid var(--line); }
+.split h3 { margin-bottom: .7rem; }
+
+/* 問題與工具輸出 */
+.explore { display: grid; grid-template-columns: 19rem 1fr; gap: 1.5rem; align-items: start; }
+.explore [role=tablist] { display: grid; gap: .55rem; }
+.explore [role=tab] {
+  font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  padding: .6rem 1.15rem; border-radius: 1.5rem; border: 1px solid var(--line); background: #fff;
+}
+.explore [role=tab]:hover { border-color: var(--navy); }
+.explore [role=tab][aria-selected=true] { background: var(--navy); border-color: var(--navy); color: var(--sky); }
+.panel { background: var(--app); color: var(--app-text); border-radius: 12px; padding: 1.5rem 1.7rem 1.7rem; min-height: 31rem; }
+.panel[hidden] { display: none; }
+.panel .call { color: #6CC592; padding-bottom: .9rem; margin-bottom: 1rem; border-bottom: 1px solid #2E2E2E; }
+.panel pre { font: 1rem/1.8 var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.panel img { border-radius: 6px; }
+.panel .qr { width: 15rem; }
+
+/* 工具清單 */
+.tools { columns: 2; column-gap: 4rem; }
+.group { break-inside: avoid; padding-bottom: 2.6rem; }
+.group h3 { padding-bottom: .5rem; border-bottom: 2px solid var(--navy); }
+.group dl > div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0 1.2rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.group dt { font-weight: 700; line-height: 1.6; }
+.group dt code { display: block; font-weight: 400; font-size: .78rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.group dd { font-size: 1rem; line-height: 1.7; }
+
+/* 操作畫面 */
+.step { display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem 3rem; align-items: center; }
+.step + .step { margin-top: 4.5rem; }
+.step p { margin-top: .6rem; }
+.step .small { justify-self: start; width: 100%; max-width: 30rem; }
+
+/* 一句話的流程 */
+.flow { counter-reset: n; max-width: 46rem; }
+.flow li { counter-increment: n; position: relative; padding: 0 0 2rem 4.2rem; }
+.flow li::before {
+  content: counter(n); position: absolute; left: 0; top: 0;
+  width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--navy); color: var(--sky);
+  font: 400 1.25rem/1 var(--round);
+}
+.flow li:not(:last-child)::after { content: ""; position: absolute; left: 1.25rem; top: 2.9rem; bottom: .3rem; width: 2px; background: var(--line); }
+.flow h3 { line-height: 2.6rem; }
+
+/* 週報 */
+.report { background: #fff; border: 1px solid var(--line); padding: 2rem 2.2rem; max-width: 46rem; }
+.report > p { color: var(--ink-soft); font-size: .95rem; }
+.report li { padding-top: 1.3rem; margin-top: 1.3rem; border-top: 1px solid var(--line); }
+.report li span { display: block; color: var(--ink-soft); font-size: .95rem; }
+
+.limits { max-width: 46rem; }
+.limits li { padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.limits strong { display: block; }
+
+/* 安裝 */
+.setup { max-width: 46rem; }
+.setup pre {
+  margin-top: .8rem; padding: 1rem 1.2rem; border-radius: 8px;
+  background: var(--app); color: #E6E6E6; overflow-x: auto; line-height: 1.7;
+}
+.setup pre + p, .setup p + p { margin-top: .8rem; }
+
+footer { margin-top: 8rem; background: var(--navy); color: var(--sky); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; padding-block: 2.2rem; }
+footer a { color: inherit; }
+
+@media (max-width: 860px) {
+  .split, .explore, .step { grid-template-columns: 1fr; }
+  .tools { columns: 1; }
+  .explore [role=tablist] { display: flex; flex-wrap: wrap; }
+  .panel { min-height: 0; }
+  .step + .step { margin-top: 3.5rem; }
+}
+@media (max-width: 560px) {
+  .wrap { width: calc(100% - 2.2rem); }
+  .bar { flex-direction: column; gap: .8rem; }
+  .hero { padding-bottom: 6rem; }
+  .hero-shot { margin-top: -4rem; }
+  .group dl > div { grid-template-columns: 1fr; }
+  .group dt code { display: inline; margin-left: .5rem; }
+  .panel { padding: 1.2rem; }
+  .report { padding: 1.4rem; }
+  .flow li { padding-left: 3.6rem; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="bar">
+      <strong>ZuZu</strong>
+      <nav aria-label="頁面導覽">
+        <a href="#tools">工具</a>
+        <a href="#screens">操作畫面</a>
+        <a href="#limits">限制</a>
+        <a href="#install">安裝</a>
+        <a href="https://github.com/ninjaren/zuzu-agent">GitHub</a>
+      </nav>
+    </div>
+    <h1>住在你電腦裡的<wbr> AI&nbsp;助理</h1>
+    <p class="lead">ZuZu 用繁體中文跟你對話，模型直接在你的電腦上執行。它有 29 種工具，會自己查天氣、看股價、讀檔案、分析圖片，也記得你們聊過的事。</p>
+    <div class="actions">
+      <a class="btn main" href="https://github.com/ninjaren/zuzu-agent">在 GitHub 取得 ZuZu</a>
+      <a class="btn" href="#install">看安裝步驟</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <figure class="hero-shot">
+    <div class="shot"><picture><source media="(max-width: 560px)" srcset="images/chat_m.webp" width="1240" height="1360"><img src="images/chat.webp" width="2560" height="1320" alt="ZuZu 的對話畫面：使用者問「你是誰」，ZuZu 列出貨幣換算、數學計算、股票分析、文件處理等八項能力" fetchpriority="high"></picture></div>
+    <figcaption>問 ZuZu「你是誰」，它實際給的回答。</figcaption>
+  </figure>
+
+  <section aria-labelledby="q-local">
+    <h2 class="ask" id="q-local">在自己電腦上跑，<wbr>差在哪？</h2>
+    <div class="answer">
+      <p>對話不會送到雲端的 AI 服務。模型透過 Ollama 在本機執行，不用帳號，也不用付費的 API Key。網頁介面只開放給你這台電腦，同一個網路上的其他裝置連不進來。</p>
+      <p>查即時資料時還是得連上網路，下面列出哪些東西會送出去。</p>
+    </div>
+    <div class="split">
+      <div>
+        <h3>留在你的電腦</h3>
+        <ul>
+          <li>模型的思考與回答</li>
+          <li>每個對話的完整紀錄，存成 JSON 檔</li>
+          <li>用來回想舊對話的語意記憶庫</li>
+          <li>檔案與 PDF 的內容，以及你上傳的圖片</li>
+        </ul>
+      </div>
+      <div>
+        <h3>用到工具時才送出</h3>
+        <ul>
+          <li>搜尋的字詞，送到搜尋引擎</li>
+          <li>要讀的網頁或 RSS 網址，直接連到該網站</li>
+          <li>地點、股票代碼、幣別，送到對應的資料來源</li>
+          <li>要查的 IP 位址，送到 ip-api.com</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="q-data">
+    <h2 class="ask" id="q-data">它查得到什麼？</h2>
+    <div class="answer">
+      <p>選一個問題，看 ZuZu 會用的工具和工具回傳的資料。這些都是 2026 年 12 月 31 日實際執行的結果。在 ZuZu 裡，模型會讀完這些資料，再整理成一段回答給你。</p>
+    </div>
+    <div class="explore">
+      <div role="tablist" aria-label="範例問題" aria-orientation="vertical">
+        <button role="tab" id="t1" aria-controls="p1" aria-selected="true">台積電現在股價多少？</button>
+        <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">幫我畫台積電近三個月走勢圖</button>
+        <button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1">台北現在天氣如何？</button>
+        <button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1">今天大盤怎麼樣？</button>
+        <button role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1">Bitcoin 現在多少美元？</button>
+        <button role="tab" id="t6" aria-controls="p6" aria-selected="false" tabindex="-1">100 美元換多少台幣？</button>
+        <button role="tab" id="t7" aria-controls="p7" aria-selected="false" tabindex="-1">本週 GitHub 最熱門專案有哪些？</button>
+        <button role="tab" id="t8" aria-controls="p8" aria-selected="false" tabindex="-1">把這個網址做成 QR Code</button>
+      </div>
+      <div>
+        <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1" tabindex="0">
+          <p class="call">使用工具 <code>get_stock_price</code></p>
+          <pre>【台積電】2330  （台灣證交所官方資料）
+日期：2026-12-30
+收盤價：2175.00 TWD
+漲跌：▲ 35.00
+今日：開 2135.00 ／高 2180.00 ／低 2130.00
+成交量：17,017 張
+估值：本益比 22.14　殖利率 1.01%　股價淨值比 8.06
+※ 資料為當日收盤後更新，非即時報價</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" tabindex="0" hidden>
+          <p class="call">使用工具 <code>plot_stock_chart</code>，圖檔存到電腦裡</p>
+          <img src="images/chart.webp" width="1523" height="881" alt="台積電三個月走勢圖，上方是收盤價、五日均線與二十日均線，下方是成交量" loading="lazy">
+        </div>
+        <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" tabindex="0" hidden>
+          <p class="call">使用工具 <code>get_weather</code>，以下為節錄</p>
+          <pre>【台北】目前天氣
+天氣狀況：晴天
+氣溫：22°C（體感 21°C）
+今日最高／最低：22°C／15°C
+濕度：66%　風向：W　風速：16 km/h
+UV 指數：6　能見度：10 km
+
+逐時預報：
+  12:00　22°C　晴天　降雨機率 5%
+  15:00　21°C　晴天　降雨機率 7%
+  18:00　18°C　局部有雨　降雨機率 19%
+  21:00　18°C　小陣雨　降雨機率 49%</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p4" aria-labelledby="t4" tabindex="0" hidden>
+          <p class="call">使用工具 <code>get_market_index</code></p>
+          <pre>【台灣大盤指數】2026-12-30
+發行量加權股價指數：39075.91  ▲ 301.47（0.78%）
+臺灣50指數：36511.11  ▲ 366.00（1.01%）
+※ 資料為當日收盤後更新</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p5" aria-labelledby="t5" tabindex="0" hidden>
+          <p class="call">使用工具 <code>get_crypto_price</code></p>
+          <pre>【BTC】（bitcoin）
+現價：$51,358.00 USD  /  NT$1,697,681.00
+24h 漲跌：▲ 5.51%
+市值：$1033.56B USD
+24h 成交量：$30951.17M USD</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p6" aria-labelledby="t6" tabindex="0" hidden>
+          <p class="call">使用工具 <code>get_exchange_rate</code></p>
+          <pre>【USD → TWD】
+匯率：1 USD = 33.1120 TWD
+換算：100 USD = 3,311.1979 TWD
+更新時間（UTC）：Thu, 31 Dec 2026 00:02:31 +0000</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p7" aria-labelledby="t7" tabindex="0" hidden>
+          <p class="call">使用工具 <code>get_github_trending</code>，以下為前三名</p>
+          <pre>【GitHub 本週熱門專案】2026-W53
+
+1. 🆕 首次上榜  Thysrael/Horizon
+   語言：Python　⭐ 本週 +8,288 （共 24,677）
+
+2. 🆕 首次上榜  0x0funky/agent-sprite-forge
+   語言：Python　⭐ 本週 +7,338 （共 15,088）
+
+3. 🆕 首次上榜  kalil0321/reverse-api-engineer
+   語言：Python　⭐ 本週 +7,506 （共 16,244）</pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p8" aria-labelledby="t8" tabindex="0" hidden>
+          <p class="call">使用工具 <code>create_qr_code</code>，圖檔存到電腦裡</p>
+          <img class="qr" src="images/qrcode.webp" width="370" height="370" alt="連到 ZuZu GitHub 頁面的 QR Code" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools" aria-labelledby="q-tools">
+    <h2 class="ask" id="q-tools">29 種工具，<wbr>各做什麼？</h2>
+    <div class="answer">
+      <p>你不用記工具名稱，照平常的方式說話就好，模型會判斷要用哪一個，需要時也會連續用好幾個。</p>
+    </div>
+    <div class="tools">
+      <div class="group">
+        <h3>網路</h3>
+        <dl>
+          <div><dt>網路搜尋 <code>search_web</code></dt><dd>用關鍵字找資料，一次最多 5 筆標題、摘要與網址。</dd></div>
+          <div><dt>讀網頁 <code>browse_url</code></dt><dd>取出網頁文字，最多 5000 字。同一網站每次提問最多讀 5 次，每次間隔 1 秒。</dd></div>
+          <div><dt>讀 RSS <code>fetch_rss</code></dt><dd>讀 RSS 2.0 或 Atom 訂閱來源，比直接讀網頁快。</dd></div>
+          <div><dt>找連結 <code>extract_links</code></dt><dd>列出頁面上的連結，方便從列表頁挑文章來讀。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>天氣與時間</h3>
+        <dl>
+          <div><dt>天氣 <code>get_weather</code></dt><dd>目前天氣、每 3 小時預報與未來兩天預報。中文城市名、英文或機場代碼都可以。</dd></div>
+          <div><dt>現在時間 <code>get_current_time</code></dt><dd>讀取電腦的日期時間，避免模型自己猜今天是幾號。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>股市</h3>
+        <dl>
+          <div><dt>個股報價 <code>get_stock_price</code></dt><dd>台股上市用證交所資料，附本益比、殖利率與股價淨值比。上櫃與美股用 Yahoo Finance。</dd></div>
+          <div><dt>多檔報價 <code>get_multiple_stocks</code></dt><dd>一次查最多 10 檔，台股和美股可以混著查。</dd></div>
+          <div><dt>大盤指數 <code>get_market_index</code></dt><dd>加權指數、臺灣50 等主要指數。</dd></div>
+          <div><dt>走勢圖 <code>plot_stock_chart</code></dt><dd>畫出收盤價、MA5、MA20 與成交量，期間從 1 個月到 5 年。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>虛擬貨幣與匯率</h3>
+        <dl>
+          <div><dt>幣價 <code>get_crypto_price</code></dt><dd>美元與台幣報價、24 小時漲跌幅與市值，支援 25 種以上的幣。</dd></div>
+          <div><dt>多幣報價 <code>get_multiple_cryptos</code></dt><dd>一次查最多 10 種。</dd></div>
+          <div><dt>匯率換算 <code>get_exchange_rate</code></dt><dd>換算指定金額，也能一次列出台幣、日圓、歐元等 10 種常用貨幣。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>檔案</h3>
+        <dl>
+          <div><dt>看資料夾 <code>list_files</code></dt><dd>列出資料夾裡的檔案與子資料夾。</dd></div>
+          <div><dt>讀檔 <code>read_file</code></dt><dd>讀取文字檔全文。</dd></div>
+          <div><dt>寫檔 <code>write_file</code></dt><dd>建立新檔或覆寫舊檔，缺少的資料夾會自動建立。</dd></div>
+          <div><dt>附加內容 <code>append_file</code></dt><dd>在檔案最後面加上新內容。</dd></div>
+          <div><dt>讀 CSV <code>read_csv</code></dt><dd>自動判斷分隔符號與編碼，Big5 的券商對帳單也能讀。</dd></div>
+          <div><dt>搬移或改名 <code>move_file</code></dt><dd>移到別的資料夾，或換個檔名。</dd></div>
+          <div><dt>刪檔 <code>delete_file</code></dt><dd>永久刪除單一檔案，不會刪資料夾。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>PDF</h3>
+        <dl>
+          <div><dt>讀全文 <code>read_pdf</code></dt><dd>適合頁數少的文件。</dd></div>
+          <div><dt>讀指定頁 <code>read_pdf_page</code></dt><dd>長文件可以分批讀。</dd></div>
+          <div><dt>切割 <code>split_pdf</code></dt><dd>把指定頁數另存成新的 PDF。</dd></div>
+        </dl>
+      </div>
+      <div class="group">
+        <h3>圖片與其他</h3>
+        <dl>
+          <div><dt>看圖片 <code>analyze_image</code></dt><dd>描述畫面、辨識文字、回答圖片相關問題，支援 jpg、png、gif、bmp、webp。</dd></div>
+          <div><dt>計算機 <code>calculate</code></dt><dd>四則、次方、開根號、三角函數、對數與階乘，只接受數學算式，不會執行程式碼。</dd></div>
+          <div><dt>QR Code <code>create_qr_code</code></dt><dd>把文字或網址做成 PNG 圖檔。</dd></div>
+          <div><dt>讀剪貼簿 <code>read_clipboard</code></dt><dd>直接說「幫我看剛複製的內容」，不用再貼一次。</dd></div>
+          <div><dt>查 IP <code>get_ip_info</code></dt><dd>查 IP 的國家、城市、網路業者與時區。</dd></div>
+          <div><dt>GitHub 熱門 <code>get_github_trending</code></dt><dd>依本週新增星數列出熱門專案，並標記是否連續上榜。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens" aria-labelledby="q-screens">
+    <h2 class="ask" id="q-screens">用起來是什麼樣子？</h2>
+    <div class="step">
+      <div>
+        <h3>打開瀏覽器就能問</h3>
+        <p>新對話會列出六個範例問題，點一下就填進輸入框。按 Enter 送出，Shift 加 Enter 換行。</p>
+      </div>
+      <div class="shot"><picture><source media="(max-width: 560px)" srcset="images/home_m.webp" width="1240" height="1360"><img src="images/home.webp" width="2560" height="1320" alt="ZuZu 新對話畫面，左側是對話清單，中間有六個範例問題，下方是輸入框" loading="lazy"></picture></div>
+    </div>
+    <div class="step">
+      <div>
+        <h3>接著上一句問</h3>
+        <p>問完台積電股價，可以直接說「那大盤呢？」。ZuZu 會帶著前面的對話一起看，不用每次從頭講清楚。</p>
+      </div>
+      <div class="shot"><picture><source media="(max-width: 560px)" srcset="images/stock_m.webp" width="1240" height="1520"><img src="images/stock.webp" width="2560" height="1440" alt="對話畫面：先問台積電現在股價，再問「那大盤呢？」" loading="lazy"></picture></div>
+    </div>
+    <div class="step">
+      <div>
+        <h3>出門前問一下</h3>
+        <p>天氣工具會提供氣溫、逐時降雨機率和未來兩天的預報。想知道明天，再補一句就好。</p>
+      </div>
+      <div class="shot"><picture><source media="(max-width: 560px)" srcset="images/weather_m.webp" width="1240" height="1520"><img src="images/weather.webp" width="2560" height="1440" alt="對話畫面：先問台北現在天氣，再問「明天呢？」" loading="lazy"></picture></div>
+    </div>
+    <div class="step">
+      <div>
+        <h3>不同主題分開聊</h3>
+        <p>每個對話各自保存，第一個問題會自動變成標題。在對話名稱上按右鍵，可以重新命名或刪除。</p>
+      </div>
+      <div class="shot small"><img src="images/sessions.webp" width="960" height="600" alt="在對話「台股追蹤」上按右鍵，出現重新命名與刪除對話的選單" loading="lazy"></div>
+    </div>
+    <div class="step">
+      <div>
+        <h3>要快，還是要仔細</h3>
+        <p>思考模式讓模型先推理再回答，關掉會比較快。驗證模式會在答完後重新檢查數字、日期和邏輯，每次多花約 3 到 8 秒。</p>
+      </div>
+      <div class="shot small"><img src="images/modes.webp" width="808" height="112" alt="畫面右上角的思考模式與驗證模式開關，兩個都已開啟" loading="lazy"></div>
+    </div>
+    <div class="step">
+      <div>
+        <h3>直接把圖片丟給它</h3>
+        <p>把圖片拖進輸入框，或按圖片按鈕選檔，再打上問題。視覺模型 llava:7b 先看圖並寫成文字，再由 qwen3:8b 回答你。</p>
+      </div>
+      <div class="shot"><picture><source media="(max-width: 560px)" srcset="images/image_m.webp" width="1240" height="1360"><img src="images/image.webp" width="2560" height="1320" alt="輸入框上方顯示已附加的走勢圖，輸入框內寫著「這張走勢圖的重點是什麼?」" loading="lazy"></picture></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="q-memory">
+    <h2 class="ask" id="q-memory">它怎麼記得<wbr>之前聊過的事？</h2>
+    <div class="answer">
+      <p>每次你送出問題，ZuZu 會先回頭翻過去的對話，而且是跨對話一起找。你在別的對話提過的事，它也可能想得起來。</p>
+    </div>
+    <ol class="flow">
+      <li><h3>找出相關的舊對話</h3><p>依語意比對，最多挑 10 筆，不必說出一模一樣的字。</p></li>
+      <li><h3>加上最近的對話</h3><p>帶入目前這個對話的最近 10 輪，讓上下文接得起來。</p></li>
+      <li><h3>模型決定要不要用工具</h3><p>需要資料就呼叫工具，看完結果再決定是否要用下一個，直到能回答為止。</p></li>
+      <li><h3>回答，然後記下來</h3><p>這一輪問答會存進對話紀錄和語意記憶庫，下次就能找到。</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="q-weekly">
+    <h2 class="ask" id="q-weekly">我沒開口，<wbr>它也會做事嗎？</h2>
+    <div class="answer">
+      <p>會，每週一件。當週第一次啟動時，ZuZu 會在背景抓取 GitHub 本週熱門前 10 名，把介紹翻成中文，存成一份 Markdown 週報。過程約 1 到 3 分鐘，這段時間你可以照常使用。</p>
+    </div>
+    <div class="report">
+      <h3>GitHub 本週熱門專案，2026 年第 42 週</h3>
+      <p>節錄自 ZuZu 在 2026 年 10 月 17 日產生的週報，中文由 qwen3:8b 翻譯。</p>
+      <ol>
+        <li><strong>morluto/rea</strong><span>首次上榜，TypeScript，本週增加 248,962 顆星</span>以代理人逆向工程任何東西，從應用行為到原生二進位檔皆可。</li>
+        <li><strong>storytold/artcraft</strong><span>首次上榜，Rust，本週增加 20,267 顆星</span>ArtCraft 是為藝術家、設計師與電影導演打造的有意圖的創作引擎。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="limits" aria-labelledby="q-limits">
+    <h2 class="ask" id="q-limits">有什麼是它做不好的？</h2>
+    <div class="answer">
+      <p>ZuZu 適合幫你收集和整理資料，最後的判斷還是要自己來。</p>
+    </div>
+    <ul class="limits">
+      <li><strong>深度分析有限</strong>80 億參數的模型能在一般電腦上跑，但財報解讀或多步驟推理容易流於表面。</li>
+      <li><strong>台股不是即時報價</strong>證交所資料在收盤後才更新，盤中看到的是前一個交易日的數字。</li>
+      <li><strong>有些網頁讀不到</strong>內容靠 JavaScript 載入的網站，它只能改用搜尋找替代來源。Facebook、Instagram、X 和 LinkedIn 不支援。</li>
+      <li><strong>掃描的 PDF 讀不出文字</strong>需要先用其他軟體做文字辨識。</li>
+      <li><strong>刪除對話不會清掉語意記憶</strong>刪除對話或按「清除記憶」只會移除該對話的紀錄。要完全忘記，請關閉 ZuZu 後刪除 <code>chroma_db</code> 資料夾。</li>
+    </ul>
+  </section>
+
+  <section id="install" aria-labelledby="q-install">
+    <h2 class="ask" id="q-install">我要怎麼裝？</h2>
+    <div class="answer">
+      <p>需要 Python 3.11 以上和 <a href="https://ollama.com/">Ollama</a>。三個模型共需約 10 GB 硬碟空間，對話時約佔 10 GB 記憶體。</p>
+    </div>
+    <ol class="flow setup">
+      <li>
+        <h3>下載程式</h3>
+        <pre><code>git clone https://github.com/ninjaren/zuzu-agent.git
+cd zuzu-agent</code></pre>
+      </li>
+      <li>
+        <h3>安裝套件</h3>
+        <pre><code>pip install flask requests ddgs beautifulsoup4 pypdf chromadb matplotlib</code></pre>
+        <p>要用剪貼簿和 QR Code，再多裝這兩個：</p>
+        <pre><code>pip install pyperclip "qrcode[pil]"</code></pre>
+      </li>
+      <li>
+        <h3>下載模型</h3>
+        <pre><code>ollama pull qwen3:8b
+ollama pull nomic-embed-text
+ollama pull llava:7b</code></pre>
+        <p>qwen3:8b 負責對話，約 5.2 GB，一定要裝。nomic-embed-text 約 274 MB，用來回想舊對話。llava:7b 約 4.7 GB，用來看圖片。後兩個不裝也能聊天。</p>
+      </li>
+      <li>
+        <h3>改成你的資料夾</h3>
+        <p>ZuZu 只能存取一個指定的資料夾，目前寫死為 <code>F:\python_project\ai_agent</code>。請在 <code>config.py</code> 和 <code>tools</code> 資料夾的 <code>file_ops.py</code>、<code>chart.py</code>、<code>utils.py</code>、<code>github_trending.py</code> 裡，換成你自己的路徑。</p>
+      </li>
+      <li>
+        <h3>啟動</h3>
+        <pre><code>python app.py</code></pre>
+        <p>用瀏覽器打開 <code>http://127.0.0.1:5000</code>。Windows 也可以直接雙擊 <code>start.bat</code>，它會一併啟動 Ollama 並開啟網頁。第一次提問要等模型載入，之後會快很多。</p>
+      </li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>ZuZu 以 MIT 授權開放原始碼</span>
+    <a href="https://github.com/ninjaren/zuzu-agent">github.com/ninjaren/zuzu-agent</a>
+  </div>
+</footer>
+
+<script>
+// 範例問題切換：點擊或用方向鍵、Home、End 移動
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function select(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => select(tab));
+  tab.addEventListener('keydown', e => {
+    const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    select(next);
+    next.focus();
+  });
+});
+</script>
+</body>
+</html>
