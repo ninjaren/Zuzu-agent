@@ -8,6 +8,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import matplotlib.ticker as mticker
+from matplotlib import font_manager
+
+# matplotlib 預設字型（DejaVu Sans）沒有中文字，標題與軸標題會變成方塊
+# 依序列出 Windows / macOS / Linux 常見的中文字型，使用這台電腦第一個有安裝的，
+# 避免 matplotlib 對找不到的字型反覆輸出警告；都沒有時退回預設字型
+_CJK_FONTS = [
+    "Microsoft JhengHei", "PingFang TC", "PingFang HK", "Heiti TC",
+    "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans TC", "WenQuanYi Zen Hei",
+]
+_installed = {f.name for f in font_manager.fontManager.ttflist}
+matplotlib.rcParams["font.family"] = [f for f in _CJK_FONTS if f in _installed][:1] + ["DejaVu Sans"]
 
 # 圖表存放目錄（自動建立）
 CHART_DIR = Path(r"F:\python_project\ai_agent\data\charts")

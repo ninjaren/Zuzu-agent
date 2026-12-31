@@ -544,12 +544,9 @@
         return;
       }
       list.forEach(s => renderSessionItem(s));
-      if (!currentSid || !list.find(s => s.id === currentSid)) {
-        await switchSession(list[0].id);
-      } else {
-        highlightSession(currentSid);
-        chatTitle.textContent = list.find(s => s.id === currentSid)?.title || "Qwen3:8b";
-      }
+      // 重新整理後回到上次的對話；一律走 switchSession 才會載入對話內容
+      const last = list.find(s => s.id === currentSid);
+      await switchSession(last ? last.id : list[0].id);
     }
 
     function renderSessionItem(s) {
