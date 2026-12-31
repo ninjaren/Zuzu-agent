@@ -42,17 +42,37 @@ def _extract_domain(url: str) -> str:
         return url
 
 
+# ── 搜尋引擎設定 ──────────────────────────────────
+# ddgs 的 auto 會隨機挑引擎，但 Brave、Google、Mojeek 常拒絕自動查詢，結果就是「找不到」
+# 因此先指定實測能回應的引擎；最後一次才用 auto，避免這幾個引擎哪天失效就完全不能搜尋
+# Yahoo 約三分之一的機率回傳 ddgs 讀不懂的版面，重新連線通常就正常，所以同一組會試三次
+_SEARCH_ATTEMPTS = ["yahoo,duckduckgo"] * 3 + ["auto"]
+MAX_SEARCH_RESULTS = 5
+
+
 def search_web(query: str) -> str:
-    # 用 DuckDuckGo 搜尋，回傳最多 5 筆結果（標題、摘要、網址）
+    # 用 ddgs 搜尋，回傳最多 5 筆結果（標題、摘要、網址）
     # 不需要 API Key，適合本機輕量使用
     from ddgs import DDGS
-    with DDGS() as ddgs:
-        results = list(ddgs.text(query, max_results=5))
+    from ddgs.exceptions import DDGSException
+
+    results = []
+    for backend in _SEARCH_ATTEMPTS:
+        try:
+            # 每次都建立新的 DDGS，才會重新連線
+            with DDGS() as ddgs:
+                found = ddgs.text(query, max_results=MAX_SEARCH_RESULTS * 2, backend=backend)
+        except DDGSException:
+            continue  # ddgs 沒有結果或逾時都會丟例外，換下一次嘗試
+        # 有些引擎會給 /go/v1/... 這種站內轉址，browse_url 打不開，只留完整網址
+        results = [r for r in found if r["href"].startswith(("http://", "https://"))]
+        if results:
+            break
     if not results:
-        return "沒有找到相關結果，請換個關鍵字"
+        return "沒有找到相關結果，請換個關鍵字或稍後再試"
     return "\n\n".join(
         f"[{i+1}] 標題: {r['title']}\n    摘要: {r['body']}\n    網址: {r['href']}"
-        for i, r in enumerate(results)
+        for i, r in enumerate(results[:MAX_SEARCH_RESULTS])
     )
 
 
